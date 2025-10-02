@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: starter-api
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/db_starter_test
+    username: root
+    password: test123
