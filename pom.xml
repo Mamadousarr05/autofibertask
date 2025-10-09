@@ -10,7 +10,7 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.sonatel</groupId>
-    <artifactId>starter-api</artifactId>
+    <artifactId>autofibertask</artifactId>
     <version>0.0.8-SNAPSHOT</version>
     <name>starter-api</name>
     <description>API STARTER</description>
@@ -70,7 +70,15 @@
         </dependency>
 
 
-
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+            <version>5.2.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
 
     </dependencies>
     <dependencyManagement>
@@ -81,6 +89,12 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>5.2.1</version>
             </dependency>
 
             <!-- Apache POI for Excel handling -->

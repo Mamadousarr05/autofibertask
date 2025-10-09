@@ -3,6 +3,59 @@ spring:
     name: starter-api
 
   datasource:
-    url: jdbc:mysql://localhost:3306/db_starter_test
+    url: jdbc:mysql://localhost:3306/edf_interventiontest?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
     username: root
-    password: test123
+    password:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update   # create / update / validate / none
+    show-sql: true
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+# ========================================
+# ELASTICSEARCH CONFIGURATION
+# ========================================
+elasticsearch:
+  url: https://jambars-es.seetlu.orange-sonatel.com
+  username: etl
+  password: Sonatel2021#
+  index: prod_harmonisation_fibre
+  scroll-timeout: 5m
+  batch-size: 50
+
+# ========================================
+# SENPILPRO CONFIGURATION - ⭐ IMPORTANT
+# ========================================
+senpilpro:
+#prod
+#  base-url: https://senpilpro.orange-sonatel.com
+#  keycloak-url: https://keycloak.senpilpro.orange-sonatel.com/auth/realms/SENPILPRO/protocol/openid-connect/token
+#  client-id: senpilpro
+#  client-secret: 012add6d-27c5-449c-9c14-9480148df2ad
+#  username: admin_edf
+#  password: Adm@snpilpro221
+#  grant-type: password
+#preprod
+  base-url: https://senpilpro.preprod.orange-Sonatel.com
+  keycloak-url: https://keycloak.ovto.preprod.orange-sonatel.com/auth/realms/SENPILPRO/protocol/openid-connect/token
+  client-id: senpilpro
+  client-secret: bec1dac5-3c87-4b7d-854e-6daefe62cd16
+  username: admin2
+  password: Admin@senpilpro221
+  grant-type: password
+
+# ========================================
+# JAMBAR CONFIGURATION
+# ========================================
+jambars:
+  gateway:
+    url: https://gateway.jambars.orange-sonatel.com
+  auth:
+    username: TMP_SARR82645
+    password: "@Son@tel2025"
+    application: jambars
+
+  endpoints:
+    subscriptions: /services/senpilprosubscriptions/api/v1/subscriptions
+    interventions: /services/senpilprosubscriptions/api/v1/interventions/bulk-save
+    subscriptions-bulk: /services/senpilprosubscriptions/api/v1/subscriptions/bulk-save
