@@ -1,0 +1,20 @@
+package com.sonatel.autofibertask.model.dto;
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class IntervenantByZoneRequest {
+
+    @NotBlank
+    private String zone;
+
+    @NotBlank
+    private String nouvelIntervenant;
+}
