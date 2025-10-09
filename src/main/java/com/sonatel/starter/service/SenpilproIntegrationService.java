@@ -291,11 +291,11 @@ public class SenpilproIntegrationService {
         String type = TACHE_TYPE_MAP.getOrDefault(tache, "INTERVENTION");
 
         return SenpilproInterventionDto.builder()
-                .subcontractTeamName("Camusat")
+                .subcontractTeamName(intervention.getIntervenant())
                 .dateLimiteIntervention(formatDate(LocalDate.now().plusDays(7)))
                 .legacyId(intervention.getNdem())
                 .type(type)
-                .zone("Sud Foire")
+                .zone(intervention.getZone())
                 .tacheTechnicien(tache)
                 .build();
     }
