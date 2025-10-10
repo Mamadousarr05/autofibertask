@@ -1,12 +1,15 @@
-package com.sonatel.autofibertask.job;
+package com.sonatel.autofibertask.scheduler;
 
 import com.sonatel.autofibertask.model.Intervention;
+import com.sonatel.autofibertask.model.dto.SenpilproSubscriptionDto;
 import com.sonatel.autofibertask.repository.InterventionRepository;
+import com.sonatel.autofibertask.service.InterventionService;
 import com.sonatel.autofibertask.service.SenpilproService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
+import org.quartz.SchedulerException;
 import org.springframework.scheduling.quartz.QuartzJobBean;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +22,7 @@ public class AffectationJob extends QuartzJobBean {
 
     private final InterventionRepository interventionRepository;
     private final SenpilproService senpilproService;
+    private final InterventionService interventionService;
 
     @Override
     protected void executeInternal(JobExecutionContext context) throws JobExecutionException {
@@ -41,16 +45,34 @@ public class AffectationJob extends QuartzJobBean {
 
             // Incrément du compteur
             intervention.setTentativesAffectation(intervention.getTentativesAffectation() + 1);
-           // interventionRepository.save(intervention);
+            interventionRepository.save(intervention);
 
             // Tentative d’affectation
-            senpilproService.affecter(intervention);
+            Optional <SenpilproSubscriptionDto> optionalSenpilproSubscriptionDto= senpilproService.affecter(intervention);
+if (optionalSenpilproSubscriptionDto.isPresent()) {
+    interventionRepository.save(intervention);
+    log.info("✅ Affectation tentée pour NDEM={} (tentative #{})",
+            ndem, intervention.getTentativesAffectation());
+}else {
+    if (intervention.getTentativesAffectation() >= maxRetries) {
+        interventionRepository.delete(intervention);
+        throw new JobExecutionException(new Exception(), true); // true = refire le job selon la stratégie Quartz
 
-            interventionRepository.save(intervention);
-            log.info("✅ Affectation tentée pour NDEM={} (tentative #{})",
-                    ndem, intervention.getTentativesAffectation());
+    }
+}
+
 
         } catch (Exception e) {
+            if (intervention.getTentativesAffectation() >= maxRetries) {
+                interventionRepository.delete(intervention);
+                throw new JobExecutionException(e, true); // true = refire le job selon la stratégie Quartz
+            }else {
+                try {
+                    interventionService.plannifierAffectation(intervention);
+                } catch (SchedulerException ex) {
+                    throw new JobExecutionException(e, true); // true = refire le job selon la stratégie Quartz
+                }
+            }
             log.error("⚠️ Erreur lors de l’affectation pour NDEM={}: {}", ndem, e.getMessage(), e);
             throw new JobExecutionException(e, true); // true = refire le job selon la stratégie Quartz
         }

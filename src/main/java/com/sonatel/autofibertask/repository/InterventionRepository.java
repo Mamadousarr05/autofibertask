@@ -99,11 +99,7 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
             @Param("tomorrow") LocalDateTime tomorrow
     );
 
-    // Interventions payées
-    @Query("SELECT i FROM Intervention i LEFT JOIN FETCH i.interventionSteps " +
-            "WHERE i.status IN ('MSV', 'SRIT', 'RIT', 'SUR') " +
-            "ORDER BY i.actionDateEdf DESC")
-    List<Intervention> findPayedInterventions();
+
 
     // Statistiques
     @Query("SELECT i.intervenant, COUNT(i) FROM Intervention i WHERE " +

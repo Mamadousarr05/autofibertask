@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sonatel.autofibertask.model.EvolutionDemande;
 import com.sonatel.autofibertask.model.Intervention;
 import com.sonatel.autofibertask.repository.InterventionRepository;
+import com.sonatel.autofibertask.scheduler.AffectationJob;
 import com.sonatel.autofibertask.service.InterventionService;
 import com.sonatel.autofibertask.service.SenpilproService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class InterventionServiceImpl implements InterventionService {
     private final ObjectMapper objectMapper;
     // Injecté via Spring
     private final Scheduler scheduler;
+
     @Override
     public void processIntervention(Map<String, Object> source) {
         try {
@@ -48,6 +50,7 @@ public class InterventionServiceImpl implements InterventionService {
             log.info("✅ Nouvelle intervention insérée localement : NDEM={}", ndem);
 
             // Création dans Senpil
+            senpilproService.create(intervention);
             try {
                plannifierAffectation(intervention);
 
@@ -61,25 +64,46 @@ public class InterventionServiceImpl implements InterventionService {
             log.error("❌ Erreur lors du traitement de la demande : {}", e.getMessage(), e);
         }
     }
+    @Override
+//    public void plannifierAffectation(Intervention intervention) throws SchedulerException {
+//
+//        // Planification du job
+//        JobDetail jobDetail = JobBuilder.newJob(AffectationJob.class)
+//                .withIdentity("affectation_" + intervention.getNdem(), "interventions")
+//                .usingJobData("ndem", intervention.getNdem())
+//                .usingJobData("maxRetries", 3-intervention.getTentativesAffectation()) // max retry
+//                .storeDurably()
+//                .build();
+//
+//        Trigger trigger = TriggerBuilder.newTrigger()
+//                .forJob(jobDetail)
+//                .startAt(DateBuilder.futureDate(2, DateBuilder.IntervalUnit.MINUTE)) // 5 minutes après
+//                .withSchedule(SimpleScheduleBuilder.simpleSchedule()
+//                        .withMisfireHandlingInstructionFireNow())
+//                .build();
+//
+//        scheduler.scheduleJob(jobDetail, trigger);
+//        log.info("⏱ Job Quartz planifié pour affectation NDEM={} dans 2 minutes", intervention.getNdem());
+//    }
     public void plannifierAffectation(Intervention intervention) throws SchedulerException {
-        // Planification du job
-        JobDetail jobDetail = JobBuilder.newJob(com.sonatel.autofibertask.job.AffectationJob.class)
-                .withIdentity("affectation_" + intervention.getNdem(), "interventions")
+        JobDetail jobDetail = JobBuilder.newJob(AffectationJob.class)
+                .withIdentity("affectation_" + intervention.getNdem() + "_try" + intervention.getTentativesAffectation(), "interventions")
                 .usingJobData("ndem", intervention.getNdem())
-                .usingJobData("maxRetries", 3) // max retry
-                .storeDurably()
+                .usingJobData("maxRetries", 3)
                 .build();
 
         Trigger trigger = TriggerBuilder.newTrigger()
                 .forJob(jobDetail)
-                .startAt(DateBuilder.futureDate(5, DateBuilder.IntervalUnit.MINUTE)) // 5 minutes après
+                .startAt(DateBuilder.futureDate(2, DateBuilder.IntervalUnit.MINUTE)) // 2 min après
                 .withSchedule(SimpleScheduleBuilder.simpleSchedule()
                         .withMisfireHandlingInstructionFireNow())
                 .build();
 
         scheduler.scheduleJob(jobDetail, trigger);
-        log.info("⏱ Job Quartz planifié pour affectation NDEM={} dans 5 minutes", intervention.getNdem());
+        log.info("⏱ Nouvelle planification pour NDEM={} (tentative #{}) dans 2 minutes",
+                intervention.getNdem(), intervention.getTentativesAffectation());
     }
+
     private Intervention mapToIntervention(Map<String, Object> source) {
         String tache = getString(source, "TACHE");
 

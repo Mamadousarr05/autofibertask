@@ -193,22 +193,6 @@ public class Intervention {
     @Column(name = "action_date_edf")
     private LocalDateTime actionDateEdf;
 
-//    // Relations
-    @OneToMany(mappedBy = "intervention", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
-    private List<InterventionStep> interventionSteps = new ArrayList<>();
-
-    // Méthodes utilitaires
-    public void addInterventionStep(InterventionStep step) {
-        interventionSteps.add(step);
-        step.setIntervention(this);
-    }
-
-    public void removeInterventionStep(InterventionStep step) {
-        interventionSteps.remove(step);
-        step.setIntervention(null);
-    }
-
     @PrePersist
     public void prePersist() {
         if (this.creationDate == null) {

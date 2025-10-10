@@ -38,8 +38,8 @@ private final  KafkaProducerService kafkaProducerService;
 
     @Value("${elasticsearch.password}")
     private String password;
-
-    @Value("${elasticsearch.index}")
+    //@Value("${elasticsearch.index}")
+    @Value("prod_harmonisation_fibre2")
     private String index;
 
     @Value("${elasticsearch.scroll-timeout:5m}")
