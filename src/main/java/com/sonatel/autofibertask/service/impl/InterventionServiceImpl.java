@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -87,20 +88,22 @@ public class InterventionServiceImpl implements InterventionService {
 //    }
     public void plannifierAffectation(Intervention intervention) throws SchedulerException {
         JobDetail jobDetail = JobBuilder.newJob(AffectationJob.class)
-                .withIdentity("affectation_" + intervention.getNdem() + "_try" + intervention.getTentativesAffectation(), "interventions")
+                .withIdentity("affectation_" + intervention.getNdem() + "_t" + System.currentTimeMillis(), "interventions")
                 .usingJobData("ndem", intervention.getNdem())
                 .usingJobData("maxRetries", 3)
                 .build();
 
         Trigger trigger = TriggerBuilder.newTrigger()
                 .forJob(jobDetail)
-                .startAt(DateBuilder.futureDate(2, DateBuilder.IntervalUnit.MINUTE)) // 2 min après
+                .startAt(DateBuilder.futureDate(2, DateBuilder.IntervalUnit.MINUTE)) // 2 minutes après
                 .withSchedule(SimpleScheduleBuilder.simpleSchedule()
                         .withMisfireHandlingInstructionFireNow())
                 .build();
 
-        scheduler.scheduleJob(jobDetail, trigger);
-        log.info("⏱ Nouvelle planification pour NDEM={} (tentative #{}) dans 2 minutes",
+        // ✅ Quartz attend un Set de triggers
+        scheduler.scheduleJob(jobDetail, Set.of(trigger), true);
+
+        log.info("⏱ Nouvelle planification Quartz pour NDEM={} (tentative #{}) dans 2 minutes",
                 intervention.getNdem(), intervention.getTentativesAffectation());
     }
 

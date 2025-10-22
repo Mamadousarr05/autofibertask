@@ -10,6 +10,7 @@ import com.sonatel.autofibertask.model.dto.SenpilproSubscriptionDto;
 import com.sonatel.autofibertask.model.dto.SyncResultDto;
 import com.sonatel.autofibertask.repository.InterventionRepository;
 import com.sonatel.autofibertask.service.SenpilproService;
+import jdk.jshell.JShell;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -161,57 +162,40 @@ public class SenpilproServiceImpl implements SenpilproService {
 //    }
 
     @Override
-    public Optional<SenpilproSubscriptionDto> affecter(Intervention intervention) {
+    public Optional<Intervention> affecter(Intervention intervention) {
         try {
-            // 🧱 Validation basique
-            if (intervention == null || intervention.getNdem() == null || intervention.getNdem().trim().isEmpty()) {
-                log.warn("⚠️ Intervention ou NDEM nul(le), affectation ignorée");
-                return Optional.empty();
-            }
-
-            String ndem = intervention.getNdem();
-            log.info("🎯 Tentative d’affectation de l’intervention NDEM={} vers SenpilPro", ndem);
-
-            // 🔍 Vérification / sauvegarde locale
-            Intervention local = interventionRepository.findByNdem(ndem)
-                    .orElseGet(() -> {
-                        log.info("ℹ️ Intervention non trouvée localement, sauvegarde en base...");
-                        return interventionRepository.save(intervention);
-                    });
-
             // 🔎 Vérification côté SenpilPro
-            SenpilproSubscriptionDto external = getSubscription(local.getNdem());
+            Intervention external = getIntervention(intervention.getNdem());
 
             if (external != null) {
                 String status = external.getStatus();
                 if (status != null && !"VA".equalsIgnoreCase(status)) {
                     log.warn("⚠️ Intervention NDEM={} déjà existante dans SenpilPro (status = {}), affectation ignorée.",
-                            local.getNdem(), status);
+                            intervention.getNdem(), status);
                     return Optional.empty();
                 }
             }
 
             // 🚀 Envoi unique vers SenpilPro
-            boolean sent = syncInterventionToSenpilproUnique(local);
+            boolean sent = syncInterventionToSenpilproUnique(intervention);
 
             if (sent) {
-                log.info("✅ Intervention NDEM={} affectée avec succès dans SenpilPro", local.getNdem());
+                log.info("✅ Intervention NDEM={} affectée avec succès dans SenpilPro", intervention.getNdem());
 
                 // 🔁 Mise à jour locale
-                local.setEvolutionDemande(EvolutionDemande.ASSIGNED_SENPIL);
-                interventionRepository.save(local);
+                intervention.setEvolutionDemande(EvolutionDemande.ASSIGNED_SENPIL);
 
                 // 📦 Récupération du DTO à jour côté SenpilPro
-                SenpilproSubscriptionDto updated = getSubscription(local.getNdem());
+                Intervention updated = getIntervention(intervention.getNdem());
                 if (updated != null) {
                     log.info("📦 Données SenpilPro récupérées pour NDEM={} (status={})",
-                            updated.getLegacyId(), updated.getStatus());
+                            updated.getNdem(), updated.getStatus());
                 }
 
                 return Optional.ofNullable(updated);
 
             } else {
-                log.warn("⚠️ Échec de l’envoi de l’intervention NDEM={} vers SenpilPro", local.getNdem());
+                log.warn("⚠️ Échec de l’envoi de l’intervention NDEM={} vers SenpilPro", intervention.getNdem());
                 return Optional.empty();
             }
 
@@ -226,53 +210,34 @@ public class SenpilproServiceImpl implements SenpilproService {
     //    @Override
 //    public void create(Intervention intervention) {}
 @Override
-public SyncResultDto create(Intervention intervention) {
+public Intervention create(Intervention intervention) {
     try {
         log.info("📤 Création d'une nouvelle intervention (NDEM={})", intervention.getNdem());
 
-        // 🔍 Vérifier si une intervention avec ce NDEM existe déjà
-        Optional<Intervention> existingOpt = interventionRepository.findByNdem(intervention.getNdem());
-        Intervention saved;
 
-        if (existingOpt.isPresent()) {
-            // ⚠️ Si elle existe déjà, on ne la recrée pas
-            saved = existingOpt.get();
-            log.warn("⚠️ Intervention déjà existante en base : NDEM={}", saved.getNdem());
-        } else {
-            // 💾 Sauvegarde locale
-            saved = interventionRepository.save(intervention);
-            log.info("✅ Nouvelle intervention enregistrée localement : NDEM={}", saved.getNdem());
-        }
 
         // 🚀 Synchronisation vers SenpilPro
-        int synced = syncInterventionToSenpilpro(saved);
-        log.info("✅ Intervention synchronisée avec SenpilPro (NDEM={}, Synced={})", saved.getNdem(), synced);
+        syncInterventionToSenpilpro(intervention);
+        log.info("✅ Intervention synchronisée avec SenpilPro (NDEM={})", intervention.getNdem());
 
         // 🔁 Mise à jour du statut après synchro
-        saved.setEvolutionDemande(EvolutionDemande.CREATED_SENPIL);
-        interventionRepository.save(saved);
+        intervention.setEvolutionDemande(EvolutionDemande.CREATED_SENPIL);
 
-        // ✅ Retourne le résultat complet
-        return SyncResultDto.builder()
-                .success(true)
-                .updatedCount(synced)
-                .updatedIds(List.of(saved.getId()))
-                .build();
+        return intervention;
 
     } catch (Exception e) {
-        log.error("❌ Erreur lors de la création de l'intervention dans SenpilPro : {}", e.getMessage(), e);
-        return SyncResultDto.builder()
-                .success(false)
-                .build();
+        log.error("❌ Erreur lors de la création de l'intervention : {}", e.getMessage(), e);
+        throw new RuntimeException("Erreur lors de la création de l'intervention", e);
     }
 }
+
 
 
     /**
      * Récupère une souscription par legacyId (NDEM)
      */
     @Override
-    public SenpilproSubscriptionDto getSubscription(String ndem) {
+    public Intervention getIntervention(String ndem) {
         String token = getAccessToken();
 
         String url = baseUrl + "/services/senpilprosubscriptions/api/v1/subscriptions";
@@ -293,7 +258,7 @@ public SyncResultDto create(Intervention intervention) {
             SenpilproSubscriptionDto[] results = response.getBody();
 
             if (results != null && results.length > 0) {
-                return results[0];
+                return mapSubscriptionToIntervention(results[0]) ;
             }
 
             return null;
@@ -304,7 +269,9 @@ public SyncResultDto create(Intervention intervention) {
         }
     }
 
-
+public Intervention mapSubscriptionToIntervention(SenpilproSubscriptionDto senpilproSubscriptionDto) {
+        return null;
+}
     public int syncInterventionToSenpilpro(Intervention intervention) {
         try {
             String token = getAccessToken();
